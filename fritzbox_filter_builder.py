@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """Modified grouped DNS lists. HaGeZi: GPL-3.0; Perflyst: MIT.
 See SOURCES.md and LICENSES for attribution. Python 3.9+.
@@ -20,7 +21,7 @@ SOURCES = {
     'firetv': ['https://perflyst.github.io/PiHoleBlocklist/AmazonFireTV.txt'],
     'gambling': [BASE + 'gambling.mini-onlydomains.txt'],
     'ads_tracking': [BASE + 'light-onlydomains.txt'],
-    'aggressive': [BASE + 'ultimate-onlydomains.txt'],
+    'aggressive2': [BASE + 'ultimate-onlydomains.txt'],
 }
 
 SOCIAL = {
@@ -35,9 +36,13 @@ SOCIAL = {
     'px.ads.linkedin.com',
 }
 
-# Facebook-Kompatibilitaet:
-# Diese Domains werden ausschliesslich aus der
-# aggressiven Filterliste entfernt.
+# Alte aggressive.txt neutralisieren.
+# Bestehende URL bleibt weiterhin erreichbar.
+LEGACY_AGGRESSIVE = {
+    'placeholder.invalid',
+}
+
+# Facebook-Kompatibilitaet fuer aggressive2.txt
 AGGRESSIVE_EXCEPTIONS = {
     'graph.facebook.com',
     'graph-fallback.facebook.com',
@@ -128,8 +133,8 @@ def main():
 
             domains.update(parsed)
 
-        # Facebook-Ausnahmen nur fuer aggressive Liste
-        if name == 'aggressive':
+        # Facebook-Ausnahmen nur fuer aggressive2.txt
+        if name == 'aggressive2':
             before = len(domains)
 
             domains = {
@@ -150,6 +155,9 @@ def main():
             )
 
         groups[name] = domains
+
+    # Alte aggressive.txt dauerhaft neutralisieren
+    groups['aggressive'] = LEGACY_AGGRESSIVE.copy()
 
     # Social-Media-Tracking separat blockieren
     groups['social_media'] = SOCIAL.copy()
@@ -193,16 +201,22 @@ def main():
         'gambling',
         'social_media',
         'ads_tracking',
-        'aggressive'
+        'aggressive',
+        'aggressive2'
     ):
-        rules = {
-            d for d in groups[name]
-            if d not in parents
-            and not covered(d, exceptions)
-        }
 
-        # Subdomains beibehalten:
-        # FRITZ!OS-Matching separat beruecksichtigen.
+        # Alte aggressive.txt immer mit genau
+        # einer bedeutungslosen Domain erstellen.
+        if name == 'aggressive':
+            rules = LEGACY_AGGRESSIVE.copy()
+
+        else:
+            rules = {
+                d for d in groups[name]
+                if d not in parents
+                and not covered(d, exceptions)
+            }
+
         if not rules:
             raise RuntimeError(
                 f'{name}: keine Domains nach Bereinigung; Abbruch'
@@ -237,6 +251,16 @@ def main():
 
     print(
         'Alle Filterlisten erfolgreich aktualisiert.',
+        flush=True
+    )
+
+    print(
+        'aggressive.txt: dauerhaft neutralisiert.',
+        flush=True
+    )
+
+    print(
+        'aggressive2.txt: aktive aggressive Filterliste.',
         flush=True
     )
 
